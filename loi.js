@@ -30,11 +30,12 @@ function loi(db,viec,p,ctx){p=p||{};
  const caRa=c=>({id:c.id,co:c.co,ngay:c.ngay,gio:c.gio,kieu:c.kieu,dai:DAI[c.kieu],cho:CHO[c.kieu],co_be:datCua(c.id).length,chude:c.chude||null});
  const tienDo=k=>{const s=rows('hoc').filter(h=>h.be===k.id),ng=Array.from({length:SO_NGAY},(_,i)=>{const t=s.filter(h=>h.ngay===i+1);return{ngay:i+1,xong:t.some(h=>h.viec==='xongngay'),bai:t.filter(h=>h.viec!=='xongngay').length}});
   return{ngay:ng,soNgay:ng.filter(n=>n.xong).length,soBai:s.filter(h=>h.viec!=='xongngay').length,gan:s.reduce((m,h)=>h.luc>m?h.luc:m,''),video:rows('video').filter(v=>v.be===k.id).length}};
- const baiNgay=(k,n)=>k.bai?.[n]||k.chude;
+ // chưa có cô chọn thì để trống, bài chưa mở; ngày con đã học từ trước thì giữ chủ đề cũ
+ const baiNgay=(k,n,td)=>k.bai?.[n]||(td[n-1].xong||td[n-1].bai?k.chude:null);
  // cô hoặc quản trị soạn chủ đề cho từng ngày; ngay=0 là mọi ngày chưa xong
  const soanBai=(k,q)=>{if(!CHU_DE.some(c=>c.id===q.chude))throw loiVi('Chủ đề không đúng.');const n=+q.ngay,td=tienDo(k).ngay;if(!(n>=0&&n<=SO_NGAY))throw loiVi('Ngày học không đúng.');if(n&&(td[n-1].xong||td[n-1].bai))throw loiVi('Con đã học ngày này rồi nên không đổi chủ đề được.');const b={...(k.bai||{})};td.forEach(x=>{if(n?x.ngay===n:!x.xong&&!x.bai)b[x.ngay]=q.chude});sua('be',k.id,{bai:b});return{}};
  const lichBe=k=>{const d=rows('dat').find(d=>d.be===k.id);if(!d)return null;const c=co('ca',d.ca);return c?{...caRa(c),tenCo:caTen(c)?.ten||'',zoom:caTen(c)?.zoom||''}:null};
- const beRa=(k,full)=>({id:k.id,ten:k.ten,tuoi:k.tuoi,nhom:k.nhom,thich:k.thich,bai:Array.from({length:SO_NGAY},(_,i)=>baiNgay(k,i+1)),phieu:k.phieu,anh:k.anh,trung:k.trung,tt:k.tt,batdau:k.batdau||null,taoLuc:k.taoLuc,sdt:full?k.sdt:che(k.sdt),phuhuynh:full?k.phuhuynh:'',hoi:full?k.hoi||{}:Object.fromEntries(CO_XEM.filter(x=>k.hoi?.[x]).map(x=>[x,k.hoi[x]])),lich:lichBe(k),td:tienDo(k)});
+ const beRa=(k,full)=>({id:k.id,ten:k.ten,tuoi:k.tuoi,nhom:k.nhom,thich:k.thich,bai:Array.from({length:SO_NGAY},(_,i)=>baiNgay(k,i+1,tienDo(k).ngay)),phieu:k.phieu,anh:k.anh,trung:k.trung,tt:k.tt,batdau:k.batdau||null,taoLuc:k.taoLuc,sdt:full?k.sdt:che(k.sdt),phuhuynh:full?k.phuhuynh:'',hoi:full?k.hoi||{}:Object.fromEntries(CO_XEM.filter(x=>k.hoi?.[x]).map(x=>[x,k.hoi[x]])),lich:lichBe(k),td:tienDo(k)});
  const chiTiet=k=>({...beRa(k,false),hoc:rows('hoc').filter(h=>h.be===k.id&&h.viec!=='xongngay').sort((a,b)=>b.luc.localeCompare(a.luc)),video:rows('video').filter(v=>v.be===k.id).sort((a,b)=>b.luc.localeCompare(a.luc))});
  const caNgay=(ngay,coId)=>rows('ca').filter(c=>c.ngay===ngay&&(!coId||c.co===coId)).sort(xepCa).map(c=>({...caRa(c),be:datCua(c.id).map(d=>co('be',d.be)).filter(Boolean)}));
  const dat=(k,sid)=>{const c=co('ca',sid);if(!c||qua(c))throw loiVi('Giờ này không còn nữa. Ba mẹ chọn giờ khác nhé.');
@@ -70,7 +71,9 @@ function loi(db,viec,p,ctx){p=p||{};
   for(const s of (p.ca||[]).slice(0,600)){if(!DAI[s.kieu]||!/^\d{4}-\d\d-\d\d$/.test(s.ngay)||!/^\d\d:\d\d$/.test(s.gio)||qua(s))continue;const a=phut(s.gio),b=a+DAI[s.kieu];if(cu.some(x=>x.n===s.ngay&&a<x.b&&b>x.a)){trung++;continue}cu.push({n:s.ngay,a,b});them('ca',{id:ctx.ma(),co:c.id,ngay:s.ngay,gio:s.gio,kieu:s.kieu,chude:null});mo++}return{mo,trung}}
  case'coxoa':{const id=phien('co'),x=co('ca',p.ca);if(!x||x.co!==id)throw loiVi('Không tìm thấy ca này.');if(datCua(x.id).length)throw loiVi('Ca này đã có bé đặt. Cô báo quản trị để đổi lịch cho bé trước nhé.');xoa('ca',x.id);return{}}
  case'cohoso':{const id=phien('co'),z=gon(p.zoom,300);if(z&&!/^https:\/\//.test(z))throw loiVi('Link Zoom cần bắt đầu bằng https://');sua('co',id,{zoom:z,gt:gon(p.gt,120)});return{}}
- case'cocachude':{const id=phien('co'),x=co('ca',p.ca);if(!x||x.co!==id)throw loiVi('Không tìm thấy ca này.');if(p.chude&&!CHU_DE.some(c=>c.id===p.chude))throw loiVi('Chủ đề không đúng.');sua('ca',x.id,{chude:p.chude||null});return{}}
+ case'cocachude':{const id=phien('co'),x=co('ca',p.ca);if(!x||x.co!==id)throw loiVi('Không tìm thấy ca này.');if(p.chude&&!CHU_DE.some(c=>c.id===p.chude))throw loiVi('Chủ đề không đúng.');const cu=x.chude;sua('ca',x.id,{chude:p.chude||null});
+  // chủ đề cô dạy cũng là chủ đề con học trên web: điền vào những ngày chưa có chủ đề (hoặc còn theo chủ đề cũ của buổi này) mà con chưa học
+  let so=0;if(p.chude)datCua(x.id).forEach(d=>{const k=co('be',d.be);if(!k)return;const b={...(k.bai||{})};let doi=false;tienDo(k).ngay.forEach(n=>{if(!n.xong&&!n.bai&&(!b[n.ngay]||(cu&&b[n.ngay]===cu))){b[n.ngay]=p.chude;doi=true}});if(doi){sua('be',k.id,{bai:b});so++}});return{so}}
  case'cobai':{const id=phien('co'),k=co('be',p.be);if(!k||!rows('dat').some(d=>d.be===k.id&&co('ca',d.ca)?.co===id))throw loiVi('Bé này không thuộc lớp của cô.');return soanBai(k,p)}
  case'qtbai':{phien('qt');const k=co('be',p.be);if(!k)throw loiVi('Không tìm thấy bé.');return soanBai(k,p)}
  case'cobe':{const id=phien('co'),k=co('be',p.be);if(!k||!rows('dat').some(d=>d.be===k.id&&co('ca',d.ca)?.co===id))throw loiVi('Bé này không thuộc lớp của cô.');return chiTiet(k)}
