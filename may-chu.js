@@ -1,2 +1,5 @@
-/* Tạm thời: máy chủ đang được nối. Tệp này sẽ được thay bằng bản có địa chỉ máy chủ. */
-window.KHO={demo:false,goi:async()=>{throw{vi:'Web đang được chuẩn bị. Ba mẹ quay lại sau ít phút nhé.'}},lamLai(){},tep:{luu:async()=>{},lay:async()=>null}};
+/* Cầu nối web với máy chủ. Khóa công khai này chỉ để gọi máy chủ, không đọc được dữ liệu trong kho. */
+(function(){'use strict';const URL_='https://xviutjmlfysduoutqwuy.supabase.co',KHOA='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inh2aXV0am1sZnlzZHVvdXRxd3V5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwNzY5OTAsImV4cCI6MjExMzY1Mjk5MH0.hieX5pWwQda7hRgt64HUjayhKWhfZpOgJGT6CE0o6Ck';
+const goi=async(viec,p)=>{let r,j;try{r=await fetch(URL_+'/functions/v1/hoc-thu',{method:'POST',headers:{'Content-Type':'application/json',apikey:KHOA,Authorization:'Bearer '+KHOA},body:JSON.stringify({viec,p})});j=await r.json()}catch(e){throw{vi:'Chưa kết nối được. Ba mẹ kiểm tra mạng rồi thử lại nhé.'}}if(!r.ok||j.loi)throw{vi:j.loi||'Có lỗi, vui lòng thử lại.',ra:j.ra};return j.kq};
+window.KHO={demo:false,goi,lamLai(){},tep:{luu:async(id,b,o)=>{const r=await fetch(o.tai,{method:'PUT',headers:{'Content-Type':b.type||'video/mp4','x-upsert':'false'},body:b});if(!r.ok)throw new Error('tai '+r.status)},lay:async(id,{the})=>{const v=await goi('xemvideo',{id,the});const r=await fetch(v.xem);if(!r.ok)throw{vi:'Chưa mở được video. Vui lòng thử lại.'};return new Blob([await r.arrayBuffer()],{type:(v.loai||'video/mp4').split(';')[0]})}}};
+})();
