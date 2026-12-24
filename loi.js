@@ -22,6 +22,7 @@ function loi(db,viec,p,ctx){p=p||{};
  const bay=id=>rows(id),co=(b,id)=>rows(b).find(x=>x.id===id);
  const cd=()=>rows('caidat')[0];
  const phien=loai=>{const s=rows('phien').find(x=>x.id===p.the&&x.loai===loai);if(!s)throw Object.assign(loiVi('Phiên đã hết, vui lòng đăng nhập lại.'),{ra:true});return s.ai};
+ const nhaCu=(sdt,pin)=>{const n=rows('be').filter(k=>k.sdt===sdt);if(!n.length)return n;if(!ctx.han('be'+sdt))throw loiVi('Nhập sai nhiều lần. Ba mẹ đợi vài phút rồi thử lại.');if(n[0].pin!==ctx.bam(String(pin||'')))throw loiVi('Số này đã đăng ký rồi. Muốn thêm bé, ba mẹ nhập đúng mã 4 số đã đặt lần trước nhé.');ctx.han('be'+sdt,true);return n};
  const moPhien=(loai,ai)=>{const id=ctx.ma();them('phien',{id,loai,ai,luc:hom});return id};
  const datCua=sid=>rows('dat').filter(d=>d.ca===sid);
  const caTen=c=>co('co',c.co);
@@ -51,13 +52,16 @@ function loi(db,viec,p,ctx){p=p||{};
  case'videohuy':{const k=co('be',phien('be')),v=co('video',p.id);if(v&&v.be===k.id){xoa('video',v.id);ctx.xoaTep&&ctx.xoaTep(v.id)}return{}}
  case'chung':{const mo=!cd().maXem||p.ma===cd().maXem;return{hom,chuaDat:!cd().mk,co:rows('co').filter(c=>c.bat).map(c=>({id:c.id,ten:c.ten,gt:c.gt,mau:c.mau})),ca:rows('ca').filter(c=>!qua(c)&&co('co',c.co)?.bat).sort(xepCa).map(caRa),khoa:!mo}}
  case'lichchung':{if(cd().maXem&&p.ma!==cd().maXem)throw loiVi('Mã xem chưa đúng.');const n=p.ngay||hom;return caNgay(n).map(c=>({...c,tenCo:caTen(c)?.ten,be:c.be.map(k=>({ten:k.ten,sdt:che(k.sdt),soNgay:tienDo(k).soNgay}))}))}
+ // một số điện thoại đăng ký được nhiều bé, cả nhà dùng chung một mã 4 số; thêm bé phải nhập đúng mã đã đặt
+ case'kiemso':{const n=nhaCu(chuan(p.sdt),p.pin);return{nha:n.map(k=>k.ten)}}
  case'dangky':{const ten=gon(p.ten,30),sdt=chuan(p.sdt),ch=[...new Set(Array.isArray(p.thich)?p.thich:[])].filter(i=>CHU_DE.some(c=>c.id===i)),t=CHU_DE.find(c=>c.id===ch[0]);
   if(!ten)throw loiVi('Ba mẹ điền tên ở nhà của con nhé.');if(!/^0\d{9}$/.test(sdt))throw loiVi('Số điện thoại cần đủ 10 số.');if(!/^\d{4}$/.test(p.pin||''))throw loiVi('Mã vào học gồm 4 chữ số.');if(!t)throw loiVi('Ba mẹ chọn ít nhất một chủ đề con thích nhé.');
-  if(rows('be').some(k=>k.sdt===sdt))throw loiVi('Số điện thoại này đã đăng ký. Ba mẹ bấm Đăng nhập để vào.');
+  const nha=nhaCu(sdt,p.pin);if(nha.some(k=>k.ten.toLowerCase()===ten.toLowerCase()))throw loiVi(`Bé ${ten} đã đăng ký bằng số này rồi. Ba mẹ bấm Vào học nhé.`);if(nha.length>=6)throw loiVi('Số này đã đăng ký 6 bé. Ba mẹ nhắn trung tâm để thêm nhé.');
   const k={id:ctx.ma(),ten,tuoi:+p.tuoi||null,phuhuynh:gon(p.phuhuynh,40),sdt,pin:ctx.bam(p.pin),anh:+p.anh||0,trung:+p.trung||0,nhom:t.nhom,chude:t.id,thich:ch,bai:{},hoi:locHoi(p.hoi),phieu:'HT'+String(rows('be').reduce((m,x)=>Math.max(m,+String(x.phieu||'').slice(2)||0),100)+1).padStart(4,'0'),tt:'cho',taoLuc:hom+' '+gio};
   them('be',k);try{if(p.ca)dat(k,p.ca)}catch(e){xoa('be',k.id);throw e}return{the:moPhien('be',k.id)}}
- case'vao':{const sdt=chuan(p.sdt);if(!ctx.han('be'+sdt))throw loiVi('Nhập sai nhiều lần. Ba mẹ đợi vài phút rồi thử lại.');const k=rows('be').find(x=>x.sdt===sdt&&x.pin===ctx.bam(p.pin||''));if(!k)throw loiVi('Số điện thoại hoặc mã vào học chưa đúng.');ctx.han('be'+sdt,true);return{the:moPhien('be',k.id)}}
- case'toi':{const k=co('be',phien('be'));if(!k)throw Object.assign(loiVi('Tài khoản không còn.'),{ra:true});const r=beRa(k,true);if(k.tt!=='hoc'&&r.lich)r.lich.zoom='';r.xong=rows('hoc').filter(h=>h.be===k.id).map(h=>h.ngay+':'+h.viec);r.hom=hom;return r}
+ case'vao':{const sdt=chuan(p.sdt);if(!ctx.han('be'+sdt))throw loiVi('Nhập sai nhiều lần. Ba mẹ đợi vài phút rồi thử lại.');const bm=ctx.bam(p.pin||''),n=rows('be').filter(x=>x.sdt===sdt&&x.pin===bm),k=n[0];if(!k)throw loiVi('Số điện thoại hoặc mã vào học chưa đúng.');ctx.han('be'+sdt,true);return{the:moPhien('be',k.id),nhieu:n.length>1}}
+ case'doibe':{const k=co('be',phien('be')),m=co('be',p.be);if(!k||!m||m.sdt!==k.sdt)throw loiVi('Không tìm thấy bé.');xoa('phien',p.the);return{the:moPhien('be',m.id)}}
+ case'toi':{const k=co('be',phien('be'));if(!k)throw Object.assign(loiVi('Tài khoản không còn.'),{ra:true});const r=beRa(k,true);if(k.tt!=='hoc'&&r.lich)r.lich.zoom='';r.xong=rows('hoc').filter(h=>h.be===k.id).map(h=>h.ngay+':'+h.viec);r.hom=hom;r.nha=rows('be').filter(x=>x.sdt===k.sdt).sort((a,b)=>String(a.phieu).localeCompare(String(b.phieu))).map(x=>({id:x.id,ten:x.ten,tuoi:x.tuoi,tt:x.tt}));return r}
  case'datlich':{const k=co('be',phien('be'));kipDoi(k);dat(k,p.ca);return{}}
  case'bolich':{const k=co('be',phien('be'));kipDoi(k);bo(k);return{}}
  case'ghi':{const k=co('be',phien('be'));if(k.tt!=='hoc')throw loiVi('Tài khoản của con chưa được kích hoạt.');const n=+p.ngay;if(!(n>=1&&n<=SO_NGAY))throw loiVi('Ngày học không đúng.');
